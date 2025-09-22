@@ -1,0 +1,191 @@
+<div class="max-w-2xl mx-auto p-6">
+    <h2 class="text-2xl font-bold text-emerald-700 mb-6 flex items-center">
+        <i data-lucide="calendar" class="w-6 h-6 mr-2"></i>
+        Book Service: {{ service.title }}
+    </h2>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <!-- Left column - Booking form -->
+        <div>
+            <form id="booking-form" class="space-y-4">
+                {% csrf_token %}
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Date</label>
+                        {{ form.scheduled_date }}
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Time</label>
+                        {{ form.scheduled_time }}
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Address</label>
+                    {{ form.address }}
+                    <p class="text-xs text-gray-500 mt-1">Please provide your complete address for service</p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Special Instructions (Optional)</label>
+                    {{ form.special_instructions }}
+                </div>
+
+                {{ form.lat }}
+                {{ form.lng }}
+
+                <div id="booking-errors"
+                    class="hidden bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm"></div>
+            </form>
+        </div>
+
+        <!-- Right column - Pricing summary -->
+        <div class="bg-gray-50 rounded-xl p-5">
+            <h3 class="text-lg font-semibold text-gray-800 mb-4">Booking Summary</h3>
+
+            <div class="space-y-3 mb-4">
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Service:</span>
+                    <span class="font-medium">{{ service.title }}</span>
+                </div>
+
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Provider:</span>
+                    <span class="font-medium">{{
+                        service.provider.user.get_full_name|default:service.provider.user.username }}</span>
+                </div>
+
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Base Price:</span>
+                    <span class="font-medium">${{ service.price }}</span>
+                </div>
+
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Estimated Distance:</span>
+                    <span class="font-medium">{{ estimated_distance }} km</span>
+                </div>
+
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Distance Fee:</span>
+                    <span class="font-medium">${{ estimated_distance_fee }}</span>
+                </div>
+
+                <div class="border-t border-gray-200 pt-2">
+                    <div class="flex justify-between text-lg font-semibold">
+                        <span>Total Amount:</span>
+                        <span class="text-emerald-600">${{ total_amount }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-emerald-50 rounded-lg p-3 mb-4">
+                <div class="flex justify-between text-sm">
+                    <span class="text-emerald-700">Platform Commission (5%):</span>
+                    <span class="text-emerald-700">${{ commission }}</span>
+                </div>
+                <div class="flex justify-between text-sm">
+                    <span class="text-emerald-700">Provider Receives:</span>
+                    <span class="text-emerald-700">${{ provider_amount }}</span>
+                </div>
+            </div>
+
+            <button type="submit" form="booking-form"
+                class="w-full bg-emerald-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-emerald-700 transition-colors flex items-center justify-center">
+                <i data-lucide="credit-card" class="w-5 h-5 mr-2"></i>
+                Confirm Booking
+            </button>
+            <button onclick="openModal('/payments/{{ booking.id }}/')"
+                class="flex-1 bg-emerald-600 text-white py-2 px-4 rounded-lg text-sm font-medium hover:bg-emerald-700 transition-colors">
+                Proceed to Payment
+            </button>
+            <p class="text-xs text-gray-500 text-center mt-3">
+                You'll be able to choose payment method in the next step
+            </p>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const form = document.getElementById('booking-form');
+        const errorDiv = document.getElementById('booking-errors');
+
+        // Initialize date picker
+        const dateInput = form.querySelector('input[type="date"]');
+        if (dateInput) {
+            const today = new Date().toISOString().split('T')[0];
+            dateInput.min = today;
+        }
+
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+
+            // Show loading state
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const originalText = submitBtn.innerHTML;
+            submitBtn.innerHTML = '<i data-lucide="loader" class="w-5 h-5 animate-spin mr-2"></i> Processing...';
+            submitBtn.disabled = true;
+
+            try {
+                const formData = new FormData(form);
+                const response = await fetch('{% url "create_booking" service.id %}', {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    // Show success modal
+                    openModal(`/bookings/${data.booking_id}/success/`);
+                } else {
+                    // Show errors
+                    errorDiv.innerHTML = '';
+                    errorDiv.classList.remove('hidden');
+
+                    if (data.errors) {
+                        for (const [field, errors] of Object.entries(data.errors)) {
+                            errors.forEach(error => {
+                                const errorItem = document.createElement('p');
+                                errorItem.innerHTML = `<i data-lucide="alert-circle" class="w-4 h-4 inline mr-1"></i> ${error.message}`;
+                                errorDiv.appendChild(errorItem);
+                            });
+                        }
+                    } else {
+                        errorDiv.textContent = data.error || 'An error occurred during booking';
+                    }
+
+                    // Scroll to errors
+                    errorDiv.scrollIntoView({ behavior: 'smooth' });
+                }
+            } catch (error) {
+                errorDiv.textContent = 'An error occurred. Please try again.';
+                errorDiv.classList.remove('hidden');
+            } finally {
+                // Restore button state
+                submitBtn.innerHTML = originalText;
+                submitBtn.disabled = false;
+                lucide.createIcons();
+            }
+        });
+
+        // Simple geocoding for demo (in production, use Google Maps API)
+        const addressInput = form.querySelector('textarea[name="address"]');
+        const latInput = form.querySelector('input[name="lat"]');
+        const lngInput = form.querySelector('input[name="lng"]');
+
+        if (addressInput && latInput && lngInput) {
+            addressInput.addEventListener('blur', function () {
+                if (this.value.length > 10) {
+                    // Simulate geocoding - set demo coordinates
+                    latInput.value = '40.7128';
+                    lngInput.value = '-74.0060';
+                }
+            });
+        }
+    });
+</script>

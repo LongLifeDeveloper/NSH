@@ -1,0 +1,169 @@
+<div class="max-w-md mx-auto p-6">
+    <h2 class="text-2xl font-bold text-emerald-700 mb-6 flex items-center">
+        <i data-lucide="credit-card" class="w-6 h-6 mr-2"></i>
+        Complete Payment
+    </h2>
+    
+    <!-- Payment Summary -->
+    <div class="bg-gray-50 rounded-xl p-5 mb-6">
+        <h3 class="text-lg font-semibold text-gray-800 mb-4">Payment Summary</h3>
+        
+        <div class="space-y-2 text-sm">
+            <div class="flex justify-between">
+                <span class="text-gray-600">Service:</span>
+                <span class="font-medium">{{ booking.service.title }}</span>
+            </div>
+            
+            <div class="flex justify-between">
+                <span class="text-gray-600">Provider:</span>
+                <span class="font-medium">{{ booking.provider.user.get_full_name|default:booking.provider.user.username }}</span>
+            </div>
+            
+            <div class="flex justify-between">
+                <span class="text-gray-600">Base Price:</span>
+                <span class="font-medium">${{ booking.service.price }}</span>
+            </div>
+            
+            <div class="flex justify-between">
+                <span class="text-gray-600">Distance Fee:</span>
+                <span class="font-medium">${{ booking.distance_fee }}</span>
+            </div>
+            
+            <div class="border-t border-gray-200 pt-2">
+                <div class="flex justify-between font-semibold">
+                    <span>Total Amount:</span>
+                    <span class="text-emerald-600">${{ booking.total_amount }}</span>
+                </div>
+            </div>
+            
+            <div class="bg-emerald-50 rounded-lg p-2 mt-2">
+                <div class="flex justify-between text-xs text-emerald-700">
+                    <span>Platform Commission (5%):</span>
+                    <span>${{ booking.commission }}</span>
+                </div>
+                <div class="flex justify-between text-xs text-emerald-700">
+                    <span>Provider Receives:</span>
+                    <span>${{ booking.get_provider_amount }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Payment Methods -->
+    <div class="mb-6">
+        <h3 class="text-lg font-semibold text-gray-800 mb-4">Choose Payment Method</h3>
+        
+        <div class="space-y-3">
+            <!-- Stripe Payment -->
+            <div class="border border-gray-300 rounded-lg p-4 hover:border-emerald-500 hover:shadow-sm transition-all cursor-pointer"
+                 onclick="initStripePayment()">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center">
+                        <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center mr-3">
+                            <i data-lucide="credit-card" class="w-5 h-5 text-blue-600"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-medium text-gray-800">Credit/Debit Card</h4>
+                            <p class="text-sm text-gray-600">Pay securely with Stripe</p>
+                        </div>
+                    </div>
+                    <i data-lucide="chevron-right" class="w-5 h-5 text-gray-400"></i>
+                </div>
+            </div>
+            
+            <!-- Cash Payment -->
+            <div class="border border-gray-300 rounded-lg p-4 hover:border-emerald-500 hover:shadow-sm transition-all cursor-pointer"
+                 onclick="confirmCashPayment()">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center">
+                        <div class="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center mr-3">
+                            <i data-lucide="dollar-sign" class="w-5 h-5 text-green-600"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-medium text-gray-800">Cash on Service</h4>
+                            <p class="text-sm text-gray-600">Pay in person after service</p>
+                        </div>
+                    </div>
+                    <i data-lucide="chevron-right" class="w-5 h-5 text-gray-400"></i>
+                </div>
+            </div>
+            
+            <!-- Other payment methods can be added here -->
+        </div>
+    </div>
+    
+    <!-- Security Notice -->
+    <div class="bg-blue-50 rounded-lg p-3 border border-blue-200">
+        <div class="flex items-start">
+            <i data-lucide="shield" class="w-4 h-4 text-blue-600 mt-0.5 mr-2"></i>
+            <p class="text-xs text-blue-700">
+                Your payment information is secure and encrypted. We never store your card details.
+            </p>
+        </div>
+    </div>
+</div>
+
+<script>
+async function initStripePayment() {
+    try {
+        const response = await fetch('{% url "create_stripe_payment" booking.id %}', {
+            method: 'POST',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            // Open Stripe checkout
+            openStripeCheckout(data.client_secret, data.payment_intent_id);
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        alert('An error occurred while initializing payment.');
+    }
+}
+
+function openStripeCheckout(clientSecret, paymentIntentId) {
+    // This would be implemented with Stripe.js
+    // For now, we'll show a message about the integration
+    alert('Stripe integration would be implemented here with clientSecret: ' + clientSecret);
+    
+    // In a real implementation, you would:
+    // 1. Load Stripe.js
+    // 2. Initialize Stripe with your publishable key
+    // 3. Use stripe.confirmPayment() with the client secret
+}
+
+function confirmCashPayment() {
+    if (confirm('Confirm cash payment? The provider will collect payment after the service is completed.')) {
+        fetch('{% url "confirm_cash_payment" booking.id %}', {
+            method: 'POST',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                openModal('{% url "payment_success" booking.id %}');
+            } else {
+                alert('Error: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while confirming payment.');
+        });
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    lucide.createIcons();
+});
+</script>

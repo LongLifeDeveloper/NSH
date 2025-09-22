@@ -1,0 +1,108 @@
+<div class="p-6">
+    <h2 class="text-2xl font-bold text-emerald-700 mb-6 flex items-center">
+        <i data-lucide="log-in" class="w-6 h-6 mr-2"></i>
+        Login to Your Account
+    </h2>
+    
+    <form id="login-form" class="space-y-4">
+        {% csrf_token %}
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Username or Email</label>
+            <input type="text" name="username" required 
+                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors"
+                   placeholder="Enter your username or email">
+        </div>
+        
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+            <input type="password" name="password" required 
+                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors"
+                   placeholder="Enter your password">
+        </div>
+        
+        <div class="flex items-center justify-between">
+            <label class="flex items-center">
+                <input type="checkbox" name="remember" class="rounded text-emerald-600 focus:ring-emerald-500">
+                <span class="ml-2 text-sm text-gray-600">Remember me</span>
+            </label>
+            
+            <a href="#" class="text-sm text-emerald-600 hover:text-emerald-700">Forgot password?</a>
+        </div>
+        
+        <div id="login-error" class="hidden bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm"></div>
+        
+        <button type="submit" class="w-full bg-emerald-600 text-white py-2.5 px-4 rounded-lg font-medium hover:bg-emerald-700 transition-colors flex items-center justify-center">
+            <span class="mr-2">Sign In</span>
+            <i data-lucide="log-in" class="w-4 h-4"></i>
+        </button>
+    </form>
+    
+    <div class="mt-6 pt-6 border-t border-gray-200">
+        <p class="text-center text-sm text-gray-600">
+            Don't have an account? 
+            <button type="button" onclick="openModal('/accounts/auth/register/')" class="text-emerald-600 font-medium hover:text-emerald-700">
+                Sign up now
+            </button>
+        </p>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('login-form');
+    const errorDiv = document.getElementById('login-error');
+    
+    form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        // Show loading state
+        const submitBtn = form.querySelector('button[type="submit"]');
+        const originalText = submitBtn.innerHTML;
+        submitBtn.innerHTML = '<i data-lucide="loader" class="w-4 h-4 animate-spin mr-2"></i> Signing in...';
+        submitBtn.disabled = true;
+        
+        try {
+            const formData = new FormData(form);
+            const response = await fetch('/accounts/login/', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                // Show success message
+                const successDiv = document.createElement('div');
+                successDiv.className = 'bg-emerald-50 border border-emerald-200 text-emerald-600 px-4 py-3 rounded-lg text-sm mb-4';
+                successDiv.innerHTML = '<i data-lucide="check-circle" class="w-4 h-4 inline mr-2"></i> ' + data.message;
+                form.prepend(successDiv);
+                
+                // Close modal and reload after a short delay
+                setTimeout(() => {
+                    modalManager.closeModal();
+                    window.location.reload();
+                }, 1500);
+            } else {
+                // Show errors
+                errorDiv.textContent = 'Invalid username or password';
+                errorDiv.classList.remove('hidden');
+                
+                // Shake animation for error
+                form.classList.add('animate-shake');
+                setTimeout(() => form.classList.remove('animate-shake'), 500);
+            }
+        } catch (error) {
+            errorDiv.textContent = 'An error occurred. Please try again.';
+            errorDiv.classList.remove('hidden');
+        } finally {
+            // Restore button state
+            submitBtn.innerHTML = originalText;
+            submitBtn.disabled = false;
+            lucide.createIcons();
+        }
+    });
+});
+</script>

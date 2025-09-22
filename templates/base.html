@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neighborhood Services Hub</title>
+
+    <!-- Fonts -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Inter:wght@300;400;500&display=swap"
+        rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Flatpickr -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/static/global/css/styles.css">
+</head>
+
+<body class="font-inter bg-gray-50 min-h-screen">
+    <!-- Header -->
+    <header class="bg-white shadow-sm">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <a href="/" class="text-2xl font-bold text-emerald-600 flex items-center">
+                <i data-lucide="home" class="w-8 h-8 mr-2"></i>
+                NSH
+            </a>
+
+            <nav class="flex items-center space-x-4">
+                <a href="#" class="text-gray-600 hover:text-emerald-600">Services</a>
+                <a href="#" class="text-gray-600 hover:text-emerald-600">Providers</a>
+
+                <!-- Notification Bell -->
+                <button id="notification-bell" class="relative p-2 text-gray-500 hover:text-emerald-600"
+                    onclick="openModal('/notifications/')">
+                    <i data-lucide="bell" class="w-6 h-6"></i>
+                    <span id="notification-count"
+                        class="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center hidden">0</span>
+                </button>
+
+                <!-- Mobile notification badge -->
+                <span id="mobile-notification-count"
+                    class="md:hidden absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center hidden">0</span>
+
+                <!-- User Menu -->
+                <div class="relative">
+                    {% if user.is_authenticated %}
+                    <button id="user-menu-button" class="flex items-center space-x-2">
+                        {% if user.profile.avatar %}
+                        <img src="{{ user.profile.avatar.url }}" alt="Profile"
+                            class="w-8 h-8 rounded-full object-cover">
+                        {% else %}
+                        <div class="w-8 h-8 bg-emerald-100 rounded-full flex items-center justify-center">
+                            <i data-lucide="user" class="w-5 h-5 text-emerald-600"></i>
+                        </div>
+                        {% endif %}
+                        <span class="text-sm font-medium hidden md:inline">{{ user.username }}</span>
+                    </button>
+
+                    <!-- User dropdown menu -->
+                    <div id="user-dropdown"
+                        class="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-50 hidden">
+                        <a href="{% url 'dashboard' %}"
+                            class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Dashboard</a>
+                        <a href="{% url 'booking_list' %}"
+                            class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">My Bookings</a>
+                        {% if user.profile.is_provider %}
+                        <a href="{% url 'payout_request' %}"
+                            class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Earnings</a>
+                        {% else %}
+                        <a href="{% url 'payment_history' %}"
+                            class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Payments</a>
+                        {% endif %}
+                        <div class="border-t border-gray-100"></div>
+                        <a href="/accounts/logout/" class="block px-4 py-2 text-sm text-red-600 hover:bg-gray-100">Sign
+                            out</a>
+                    </div>
+                    {% else %}
+                    <div class="flex space-x-2">
+                        <button onclick="openModal('/accounts/auth/login/')"
+                            class="px-4 py-2 text-sm font-medium text-gray-700 hover:text-emerald-600 transition-colors">
+                            Sign In
+                        </button>
+                        <button onclick="openModal('/accounts/auth/register/')"
+                            class="px-4 py-2 text-sm font-medium text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors">
+                            Sign Up
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main>
+        {% block content %}
+        {% endblock %}
+    </main>
+
+    <!-- Modal Container -->
+    <div id="modal-root" class="fixed inset-0 z-50 flex items-center justify-center hidden">
+        <div class="modal-overlay absolute inset-0 bg-black bg-opacity-50"></div>
+        <div class="modal-container bg-white w-11/12 md:max-w-md mx-auto rounded-xl shadow-lg z-50 overflow-y-auto">
+            <!-- Modal content will be injected here -->
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.11.4/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script src="/static/global/js/modals.js"></script>
+    <script src="/static/global/js/notifications.js"></script>
+
+    {% block scripts %}
+    {% endblock %}
+
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+        class WebSocketManager {
+            constructor() {
+                this.connections = new Map();
+            }
+
+            connect(url, onMessage, onOpen, onClose, onError) {
+                if (this.connections.has(url)) {
+                    return this.connections.get(url);
+                }
+
+                const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                const wsUrl = `${protocol}//${window.location.host}${url}`;
+
+                const ws = new WebSocket(wsUrl);
+
+                ws.onopen = onOpen;
+                ws.onmessage = onMessage;
+                ws.onclose = onClose;
+                ws.onerror = onError;
+
+                this.connections.set(url, ws);
+                return ws;
+            }
+
+            disconnect(url) {
+                if (this.connections.has(url)) {
+                    this.connections.get(url).close();
+                    this.connections.delete(url);
+                }
+            }
+
+            disconnectAll() {
+                this.connections.forEach((ws, url) => {
+                    ws.close();
+                });
+                this.connections.clear();
+            }
+        }
+
+        // Initialize WebSocket manager
+        const wsManager = new WebSocketManager();
+
+        // Close all WebSocket connections when modal closes
+        const originalCloseModal = modalManager.closeModal;
+        modalManager.closeModal = function () {
+            wsManager.disconnectAll();
+            originalCloseModal.call(modalManager);
+        };
+    </script>
+</body>
+
+</html>

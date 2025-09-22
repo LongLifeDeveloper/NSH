@@ -1,0 +1,143 @@
+<div class="max-w-4xl mx-auto p-6">
+    <!-- Header -->
+    <div class="flex justify-between items-start mb-6">
+        <div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2">{{ service.title }}</h2>
+            <div class="flex items-center space-x-4">
+                <div class="flex items-center">
+                    <i data-lucide="star" class="w-5 h-5 text-yellow-400 fill-current mr-1"></i>
+                    <span class="text-gray-700 font-medium">{{ service.get_avg_rating|default:"0.0" }}</span>
+                    <span class="text-gray-500 ml-1">({{ service.get_review_count }} reviews)</span>
+                </div>
+                <span class="text-gray-500">•</span>
+                <span class="text-gray-600">{{ service.category.name }}</span>
+            </div>
+        </div>
+        <div class="text-2xl font-bold text-emerald-600">${{ service.price }}</div>
+    </div>
+    
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <!-- Left column -->
+        <div>
+            <!-- Service images -->
+            <div class="mb-6">
+                <div class="grid grid-cols-2 gap-3">
+                    {% for gallery_item in service.provider.gallery_set.all|slice:":4" %}
+                    <div class="rounded-lg overflow-hidden">
+                        <img src="{{ gallery_item.image.url }}" alt="Service image" class="w-full h-32 object-cover">
+                    </div>
+                    {% endfor %}
+                    {% if service.provider.gallery_set.count == 0 %}
+                    <div class="col-span-2 h-48 bg-gray-200 rounded-lg flex items-center justify-center">
+                        <i data-lucide="image" class="w-12 h-12 text-gray-400"></i>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Service description -->
+            <div class="mb-6">
+                <h3 class="text-lg font-semibold text-gray-800 mb-3">Service Description</h3>
+                <p class="text-gray-600 leading-relaxed">{{ service.description }}</p>
+            </div>
+            
+            <!-- Service details -->
+            <div class="bg-gray-50 rounded-lg p-4 mb-6">
+                <h3 class="text-lg font-semibold text-gray-800 mb-3">Service Details</h3>
+                <div class="space-y-2">
+                    <div class="flex items-center">
+                        <i data-lucide="clock" class="w-4 h-4 text-gray-500 mr-2"></i>
+                        <span class="text-gray-600">Duration: {{ service.duration_hours }} hours</span>
+                    </div>
+                    <div class="flex items-center">
+                        <i data-lucide="calendar" class="w-4 h-4 text-gray-500 mr-2"></i>
+                        <span class="text-gray-600">Available: Monday - Saturday</span>
+                    </div>
+                    <div class="flex items-center">
+                        <i data-lucide="shield" class="w-4 h-4 text-gray-500 mr-2"></i>
+                        <span class="text-gray-600">Insurance: Included</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Right column -->
+        <div>
+            <!-- Provider card -->
+            <div class="bg-white rounded-xl shadow-sm p-5 mb-6 border border-gray-200">
+                <div class="flex items-center mb-4">
+                    {% if service.provider.user.profile.avatar %}
+                    <img src="{{ service.provider.user.profile.avatar.url }}" alt="{{ service.provider.user.get_full_name }}" 
+                         class="w-12 h-12 rounded-full object-cover mr-3">
+                    {% else %}
+                    <div class="w-12 h-12 bg-emerald-100 rounded-full flex items-center justify-center mr-3">
+                        <i data-lucide="user" class="w-6 h-6 text-emerald-600"></i>
+                    </div>
+                    {% endif %}
+                    <div>
+                        <h4 class="font-semibold text-gray-800">{{ service.provider.user.get_full_name|default:service.provider.user.username }}</h4>
+                        <p class="text-sm text-gray-600">{{ service.provider.title }}</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center">
+                        <i data-lucide="star" class="w-4 h-4 text-yellow-400 fill-current mr-1"></i>
+                        <span class="text-gray-700">{{ service.provider.rating|default:"0.0" }}</span>
+                        <span class="text-gray-500 ml-1">({{ service.provider.reviews.count }} reviews)</span>
+                    </div>
+                    <span class="text-sm text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full">
+                        Verified
+                    </span>
+                </div>
+                
+                <p class="text-sm text-gray-600 mb-4 line-clamp-3">{{ service.provider.bio }}</p>
+                
+                <div class="flex space-x-2">
+                    <button onclick="openModal('/providers/{{ service.provider.id }}/preview/')" 
+                            class="flex-1 bg-gray-100 text-gray-700 py-2 px-4 rounded-lg text-sm font-medium hover:bg-gray-200 transition-colors">
+                        View Profile
+                    </button>
+                    <button onclick="openModal('/bookings/create/?service={{ service.id }}')"
+                            class="flex-1 bg-emerald-600 text-white py-2 px-4 rounded-lg text-sm font-medium hover:bg-emerald-700 transition-colors">
+                        Book Now
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Similar services -->
+            {% if similar_services %}
+            <div>
+                <h3 class="text-lg font-semibold text-gray-800 mb-4">Similar Services</h3>
+                <div class="space-y-3">
+                    {% for similar_service in similar_services %}
+                    <div class="flex items-center bg-gray-50 rounded-lg p-3 hover:bg-gray-100 cursor-pointer transition-colors"
+                         onclick="openModal('/service/{{ similar_service.slug }}/')">
+                        {% if similar_service.provider.gallery_set.first %}
+                        <img src="{{ similar_service.provider.gallery_set.first.image.url }}" alt="{{ similar_service.title }}"
+                             class="w-12 h-12 object-cover rounded-lg mr-3">
+                        {% else %}
+                        <div class="w-12 h-12 bg-gray-200 rounded-lg flex items-center justify-center mr-3">
+                            <i data-lucide="image" class="w-6 h-6 text-gray-400"></i>
+                        </div>
+                        {% endif %}
+                        <div class="flex-1">
+                            <h4 class="text-sm font-medium text-gray-800 truncate">{{ similar_service.title }}</h4>
+                            <p class="text-xs text-gray-600">by {{ similar_service.provider.user.get_full_name|default:similar_service.provider.user.username }}</p>
+                        </div>
+                        <div class="text-emerald-600 font-semibold">${{ similar_service.price }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize any service-specific JavaScript here
+    lucide.createIcons();
+});
+</script>

@@ -1,0 +1,55 @@
+{% for service in services %}
+<div class="service-card bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow cursor-pointer transform hover:-translate-y-1 transition-transform"
+     data-service-id="{{ service.slug }}">
+    <div class="relative">
+        {% if service.provider.gallery_set.first %}
+        <img src="{{ service.provider.gallery_set.first.image.url }}" alt="{{ service.title }}" 
+             class="w-full h-48 object-cover rounded-t-xl">
+        {% else %}
+        <div class="w-full h-48 bg-gray-200 rounded-t-xl flex items-center justify-center">
+            <i data-lucide="image" class="w-12 h-12 text-gray-400"></i>
+        </div>
+        {% endif %}
+        
+        <div class="absolute top-3 right-3 bg-emerald-600 text-white px-2 py-1 rounded-lg text-sm font-medium">
+            ${{ service.price }}
+        </div>
+    </div>
+    
+    <div class="p-4">
+        <h3 class="font-semibold text-gray-800 mb-1 truncate">{{ service.title }}</h3>
+        <p class="text-sm text-gray-600 mb-2 line-clamp-2">{{ service.description|truncatewords:15 }}</p>
+        
+        <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center">
+                <div class="w-8 h-8 bg-emerald-100 rounded-full flex items-center justify-center mr-2">
+                    <i data-lucide="user" class="w-4 h-4 text-emerald-600"></i>
+                </div>
+                <span class="text-sm text-gray-700">{{ service.provider.user.get_full_name|default:service.provider.user.username }}</span>
+            </div>
+            
+            <div class="flex items-center">
+                <i data-lucide="star" class="w-4 h-4 text-yellow-400 fill-current mr-1"></i>
+                <span class="text-sm text-gray-600">{{ service.get_avg_rating|default:"0.0" }}</span>
+            </div>
+        </div>
+        
+        <div class="flex items-center justify-between">
+            <span class="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
+                <i data-lucide="clock" class="w-3 h-3 inline mr-1"></i>
+                {{ service.duration_hours }}h
+            </span>
+            
+            <span class="text-xs text-emerald-600 bg-emerald-50 px-2 py-1 rounded">
+                {{ service.category.name }}
+            </span>
+        </div>
+    </div>
+</div>
+{% empty %}
+<div class="col-span-full text-center py-12">
+    <i data-lucide="search" class="w-16 h-16 text-gray-400 mx-auto mb-4"></i>
+    <h3 class="text-lg font-medium text-gray-600 mb-2">No services found</h3>
+    <p class="text-gray-500">Try adjusting your search criteria or browse all categories.</p>
+</div>
+{% endfor %}

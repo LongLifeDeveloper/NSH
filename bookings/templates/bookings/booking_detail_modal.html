@@ -1,0 +1,230 @@
+<div class="max-w-2xl mx-auto p-6">
+    <div class="flex justify-between items-start mb-6">
+        <div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-1">Booking #{{ booking.id }}</h2>
+            <div class="flex items-center space-x-2">
+                <span class="px-2 py-1 rounded-full text-xs font-medium 
+                          {% if booking.status == 'pending' %}bg-yellow-100 text-yellow-800
+                          {% elif booking.status == 'accepted' %}bg-blue-100 text-blue-800
+                          {% elif booking.status == 'in_progress' %}bg-blue-100 text-blue-800
+                          {% elif booking.status == 'completed' %}bg-emerald-100 text-emerald-800
+                          {% elif booking.status == 'cancelled' %}bg-red-100 text-red-800
+                          {% elif booking.status == 'rejected' %}bg-red-100 text-red-800{% endif %}">
+                    {{ booking.get_status_display }}
+                </span>
+                <span class="text-sm text-gray-500">Created {{ booking.created_at|timesince }} ago</span>
+            </div>
+        </div>
+        <div class="text-2xl font-bold text-emerald-600">${{ booking.total_amount }}</div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <!-- Left column - Booking details -->
+        <div>
+            <div class="bg-white rounded-xl border border-gray-200 p-5 mb-6">
+                <h3 class="text-lg font-semibold text-gray-800 mb-4">Service Details</h3>
+
+                <div class="flex items-start mb-4">
+                    {% if booking.service.provider.gallery_set.first %}
+                    <img src="{{ booking.service.provider.gallery_set.first.image.url }}"
+                        alt="{{ booking.service.provider.user.get_full_name }}"
+                        class="w-12 h-12 rounded-lg object-cover mr-3">
+                    {% else %}
+                    <div class="w-12 h-12 bg-gray-200 rounded-lg flex items-center justify-center mr-3">
+                        <i data-lucide="image" class="w-6 h-6 text-gray-400"></i>
+                    </div>
+                    {% endif %}
+                    <div>
+                        <h4 class="font-medium text-gray-800">{{ booking.service.title }}</h4>
+                        <p class="text-sm text-gray-600">by {{
+                            booking.provider.user.get_full_name|default:booking.provider.user.username }}</p>
+                        <p class="text-sm text-emerald-600">{{ booking.service.category.name }}</p>
+                    </div>
+                </div>
+
+                <div class="space-y-2 text-sm">
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Base Price:</span>
+                        <span class="font-medium">${{ booking.service.price }}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Distance ({{ booking.distance_km }} km):</span>
+                        <span class="font-medium">${{ booking.distance_fee }}</span>
+                    </div>
+                    <div class="flex justify-between border-t border-gray-200 pt-2">
+                        <span class="text-gray-600">Total Amount:</span>
+                        <span class="font-medium text-emerald-600">${{ booking.total_amount }}</span>
+                    </div>
+                    <div class="flex justify-between text-xs text-gray-500">
+                        <span>Platform Commission (5%):</span>
+                        <span>${{ booking.commission }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-gray-200 p-5">
+                <h3 class="text-lg font-semibold text-gray-800 mb-4">Schedule & Location</h3>
+
+                <div class="space-y-3">
+                    <div class="flex items-center">
+                        <i data-lucide="calendar" class="w-5 h-5 text-gray-500 mr-3"></i>
+                        <div>
+                            <p class="text-sm font-medium text-gray-800">{{ booking.scheduled_date }}</p>
+                            <p class="text-sm text-gray-600">{{ booking.scheduled_time }}</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start">
+                        <i data-lucide="map-pin" class="w-5 h-5 text-gray-500 mr-3 mt-0.5"></i>
+                        <div>
+                            <p class="text-sm font-medium text-gray-800">Service Location</p>
+                            <p class="text-sm text-gray-600">{{ booking.address }}</p>
+                        </div>
+                    </div>
+
+                    {% if booking.special_instructions %}
+                    <div class="flex items-start">
+                        <i data-lucide="message-square" class="w-5 h-5 text-gray-500 mr-3 mt-0.5"></i>
+                        <div>
+                            <p class="text-sm font-medium text-gray-800">Special Instructions</p>
+                            <p class="text-sm text-gray-600">{{ booking.special_instructions }}</p>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Right column - Actions and status -->
+        <div>
+            <div class="bg-white rounded-xl border border-gray-200 p-5 mb-6">
+                <h3 class="text-lg font-semibold text-gray-800 mb-4">Booking Actions</h3>
+
+                <div class="space-y-3">
+                    {% if booking.customer == request.user %}
+                    <!-- Customer actions -->
+                    {% if booking.status == 'pending' %}
+                    <button onclick="cancelBooking({{ booking.id }})"
+                        class="w-full bg-red-100 text-red-700 py-2 px-4 rounded-lg font-medium hover:bg-red-200 transition-colors flex items-center justify-center">
+                        <i data-lucide="x" class="w-4 h-4 mr-2"></i>
+                        Cancel Booking
+                    </button>
+                    {% elif booking.status == 'accepted' %}
+                    <button onclick="startChat({{ booking.id }})"
+                        class="w-full bg-blue-100 text-blue-700 py-2 px-4 rounded-lg font-medium hover:bg-blue-200 transition-colors flex items-center justify-center">
+                        <i data-lucide="message-square" class="w-4 h-4 mr-2"></i>
+                        Message Provider
+                    </button>
+                    {% elif booking.status == 'completed' and booking.can_be_reviewed %}
+                    <button onclick="openModal('/reviews/create/{{ booking.id }}/')"
+                        class="w-full bg-emerald-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-emerald-700 transition-colors flex items-center justify-center">
+                        <i data-lucide="star" class="w-4 h-4 mr-2"></i>
+                        Write Review
+                    </button>
+                    {% endif %}
+
+                    {% elif booking.provider.user == request.user %}
+                    <!-- Provider actions -->
+                    {% if booking.status == 'pending' %}
+                    <button onclick="updateBookingStatus({{ booking.id }}, 'accepted')"
+                        class="w-full bg-emerald-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-emerald-700 transition-colors flex items-center justify-center">
+                        <i data-lucide="check" class="w-4 h-4 mr-2"></i>
+                        Accept Booking
+                    </button>
+                    <button onclick="updateBookingStatus({{ booking.id }}, 'rejected')"
+                        class="w-full bg-red-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-red-700 transition-colors flex items-center justify-center">
+                        <i data-lucide="x" class="w-4 h-4 mr-2"></i>
+                        Reject Booking
+                    </button>
+                    {% elif booking.status == 'accepted' %}
+                    <button onclick="updateBookingStatus({{ booking.id }}, 'in_progress')"
+                        class="w-full bg-blue-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-blue-700 transition-colors flex items-center justify-center">
+                        <i data-lucide="play" class="w-4 h-4 mr-2"></i>
+                        Start Service
+                    </button>
+                    {% elif booking.status == 'in_progress' %}
+                    <button onclick="updateBookingStatus({{ booking.id }}, 'completed')"
+                        class="w-full bg-emerald-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-emerald-700 transition-colors flex items-center justify-center">
+                        <i data-lucide="check-circle" class="w-4 h-4 mr-2"></i>
+                        Mark Complete
+                    </button>
+                    {% endif %}
+                    {% endif %}
+
+                    <button onclick="startChat({{ booking.id }})"
+                        class="w-full bg-gray-100 text-gray-700 py-2 px-4 rounded-lg font-medium hover:bg-gray-200 transition-colors flex items-center justify-center">
+                        <i data-lucide="message-square" class="w-4 h-4 mr-2"></i>
+                        Open Chat
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-gray-200 p-5">
+                <h3 class="text-lg font-semibold text-gray-800 mb-4">Timeline</h3>
+
+                <div class="space-y-4">
+                    <div class="flex items-start">
+                        <div class="w-2 h-2 bg-emerald-500 rounded-full mt-2 mr-3"></div>
+                        <div>
+                            <p class="text-sm font-medium text-gray-800">Booking Created</p>
+                            <p class="text-xs text-gray-500">{{ booking.created_at }}</p>
+                        </div>
+                    </div>
+
+                    {% if booking.status != 'pending' %}
+                    <div class="flex items-start">
+                        <div class="w-2 h-2 bg-blue-500 rounded-full mt-2 mr-3"></div>
+                        <div>
+                            <p class="text-sm font-medium text-gray-800">Booking {{ booking.get_status_display }}</p>
+                            <p class="text-xs text-gray-500">{{ booking.updated_at }}</p>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function updateBookingStatus(bookingId, status) {
+        fetch(`/bookings/${bookingId}/status/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: `status=${status}`
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    modalManager.closeModal();
+                    // Show success message or reload
+                    setTimeout(() => {
+                        openModal(`/bookings/${bookingId}/`);
+                    }, 500);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+            });
+    }
+
+    function startChat(bookingId) {
+        modalManager.closeModal();
+        setTimeout(() => {
+            openModal(`/chat/booking/${bookingId}/`);
+        }, 500);
+    }
+
+    function cancelBooking(bookingId) {
+        if (confirm('Are you sure you want to cancel this booking?')) {
+            updateBookingStatus(bookingId, 'cancelled');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        lucide.createIcons();
+    });
+</script>

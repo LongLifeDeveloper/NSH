@@ -1,0 +1,56 @@
+<div class="max-w-md mx-auto p-6 text-center">
+    <div class="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-4">
+        <i data-lucide="check-circle" class="w-8 h-8 text-emerald-600"></i>
+    </div>
+    
+    <h2 class="text-2xl font-bold text-gray-800 mb-2">Booking Confirmed!</h2>
+    <p class="text-gray-600 mb-6">Your booking has been successfully created and sent to the provider.</p>
+    
+    <div class="bg-gray-50 rounded-xl p-4 mb-6 text-left">
+        <div class="flex justify-between items-start mb-3">
+            <div>
+                <h3 class="font-semibold text-gray-800">{{ booking.service.title }}</h3>
+                <p class="text-sm text-gray-600">with {{ booking.provider.user.get_full_name|default:booking.provider.user.username }}</p>
+            </div>
+            <span class="bg-emerald-100 text-emerald-700 text-xs font-medium px-2 py-1 rounded-full">
+                #{{ booking.id }}
+            </span>
+        </div>
+        
+        <div class="space-y-2 text-sm">
+            <div class="flex items-center">
+                <i data-lucide="calendar" class="w-4 h-4 text-gray-500 mr-2"></i>
+                <span>{{ booking.scheduled_date }} at {{ booking.scheduled_time }}</span>
+            </div>
+            <div class="flex items-center">
+                <i data-lucide="map-pin" class="w-4 h-4 text-gray-500 mr-2"></i>
+                <span class="truncate">{{ booking.address }}</span>
+            </div>
+            <div class="flex items-center">
+                <i data-lucide="dollar-sign" class="w-4 h-4 text-gray-500 mr-2"></i>
+                <span class="font-semibold">${{ booking.total_amount }}</span>
+            </div>
+        </div>
+    </div>
+    
+    <div class="flex flex-col sm:flex-row gap-3">
+        <button onclick="openModal('/bookings/{{ booking.id }}/')" 
+                class="flex-1 bg-white border border-gray-300 text-gray-700 py-2 px-4 rounded-lg font-medium hover:bg-gray-50 transition-colors">
+            View Details
+        </button>
+        <button onclick="modalManager.closeModal(); window.location.reload();" 
+                class="flex-1 bg-emerald-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-emerald-700 transition-colors">
+            Done
+        </button>
+    </div>
+    
+    <p class="text-xs text-gray-500 mt-4">
+        You'll receive a notification when the provider responds to your booking request.
+    </p>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    lucide.createIcons();
+});
+</script>

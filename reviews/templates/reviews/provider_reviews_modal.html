@@ -1,0 +1,119 @@
+<div class="max-w-4xl mx-auto p-6">
+    <!-- Header -->
+    <div class="flex items-start justify-between mb-6">
+        <div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2">Customer Reviews</h2>
+            <div class="flex items-center space-x-4">
+                <div class="flex items-center">
+                    {% for i in "12345" %}
+                    <span class="text-xl {% if i|add:0 <= average_rating %}text-yellow-400{% else %}text-gray-300{% endif %}">
+                        {% if i|add:0 <= average_rating %}★{% else %}☆{% endif %}
+                    </span>
+                    {% endfor %}
+                    <span class="ml-2 text-lg font-semibold text-gray-700">{{ average_rating|floatformat:1 }}</span>
+                </div>
+                <span class="text-sm text-gray-500">{{ total_reviews }} reviews</span>
+            </div>
+        </div>
+        <button onclick="modalManager.closeModal()" class="p-2 text-gray-500 hover:text-gray-700 rounded-lg hover:bg-gray-100">
+            <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+    </div>
+    
+    <!-- Rating Distribution -->
+    <div class="bg-gray-50 rounded-xl p-5 mb-6">
+        <h3 class="text-sm font-medium text-gray-700 mb-4">Rating Distribution</h3>
+        <div class="space-y-2">
+            {% for rating in "54321" %}
+            {% with rating=rating|add:0 %}
+            <div class="flex items-center">
+                <span class="w-8 text-sm text-gray-600">{{ rating }} star</span>
+                <div class="flex-1 mx-2 bg-gray-200 rounded-full h-2">
+                    <div class="bg-yellow-400 h-2 rounded-full" 
+                         style="width: {{ rating_distribution.rating }}%"></div>
+                </div>
+                <span class="w-12 text-sm text-gray-600 text-right">{{ rating_distribution.rating|floatformat:0 }}%</span>
+            </div>
+            {% endwith %}
+            {% endfor %}
+        </div>
+    </div>
+    
+    <!-- Reviews List -->
+    <div class="space-y-6">
+        {% for review in reviews %}
+        <div class="bg-white rounded-xl border border-gray-200 p-5">
+            <!-- Review Header -->
+            <div class="flex items-start justify-between mb-3">
+                <div class="flex items-center space-x-3">
+                    {% if review.customer.profile.avatar %}
+                    <img src="{{ review.customer.profile.avatar.url }}" 
+                         alt="{{ review.customer.get_full_name }}" 
+                         class="w-10 h-10 rounded-full object-cover">
+                    {% else %}
+                    <div class="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center">
+                        <i data-lucide="user" class="w-5 h-5 text-gray-400"></i>
+                    </div>
+                    {% endif %}
+                    <div>
+                        <p class="font-medium text-gray-800">{{ review.customer.get_full_name|default:review.customer.username }}</p>
+                        <div class="flex items-center">
+                            {% for i in "12345" %}
+                            <span class="text-sm {% if i|add:0 <= review.rating %}text-yellow-400{% else %}text-gray-300{% endif %}">
+                                {% if i|add:0 <= review.rating %}★{% else %}☆{% endif %}
+                            </span>
+                            {% endfor %}
+                            <span class="ml-2 text-xs text-gray-500">{{ review.created_at|date:"M j, Y" }}</span>
+                        </div>
+                    </div>
+                </div>
+                <button onclick="openModal('{% url 'review_detail' review.id %}')" 
+                        class="text-emerald-600 hover:text-emerald-700 text-sm font-medium">
+                    View Details
+                </button>
+            </div>
+            
+            <!-- Review Content -->
+            {% if review.title %}
+            <h4 class="font-semibold text-gray-800 mb-2">{{ review.title }}</h4>
+            {% endif %}
+            
+            <p class="text-gray-700 mb-3 line-clamp-3">{{ review.comment }}</p>
+            
+            {% if review.would_recommend %}
+            <div class="flex items-center text-emerald-600 text-sm mb-3">
+                <i data-lucide="thumbs-up" class="w-4 h-4 mr-1"></i>
+                Recommends this provider
+            </div>
+            {% endif %}
+            
+            <!-- Service Info -->
+            <div class="flex items-center text-xs text-gray-500">
+                <i data-lucide="settings" class="w-3 h-3 mr-1"></i>
+                {{ review.service.title }}
+            </div>
+        </div>
+        {% empty %}
+        <div class="text-center py-12">
+            <i data-lucide="star" class="w-12 h-12 text-gray-400 mx-auto mb-3"></i>
+            <h3 class="text-lg font-medium text-gray-600 mb-1">No reviews yet</h3>
+            <p class="text-gray-500">This provider hasn't received any reviews yet.</p>
+        </div>
+        {% endfor %}
+    </div>
+    
+    <!-- Load More Button -->
+    {% if reviews.has_next %}
+    <div class="text-center mt-8">
+        <button class="bg-emerald-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-emerald-700 transition-colors">
+            Load More Reviews
+        </button>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    lucide.createIcons();
+});
+</script>

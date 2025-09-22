@@ -1,0 +1,262 @@
+<div class="max-w-2xl mx-auto p-6">
+    <h2 class="text-2xl font-bold text-emerald-700 mb-6 flex items-center">
+        <i data-lucide="star" class="w-6 h-6 mr-2"></i>
+        Rate Your Experience
+    </h2>
+    
+    <div class="bg-gray-50 rounded-lg p-4 mb-6">
+        <div class="flex items-center space-x-3">
+            {% if booking.service.provider.gallery_set.first %}
+            <img src="{{ booking.service.provider.gallery_set.first.image.url }}" 
+                 alt="{{ booking.service.provider.user.get_full_name }}" 
+                 class="w-12 h-12 rounded-lg object-cover">
+            {% else %}
+            <div class="w-12 h-12 bg-gray-200 rounded-lg flex items-center justify-center">
+                <i data-lucide="image" class="w-6 h-6 text-gray-400"></i>
+            </div>
+            {% endif %}
+            <div>
+                <h3 class="font-semibold text-gray-800">{{ booking.service.title }}</h3>
+                <p class="text-sm text-gray-600">with {{ booking.provider.user.get_full_name|default:booking.provider.user.username }}</p>
+                <p class="text-xs text-gray-500">{{ booking.scheduled_date }}</p>
+            </div>
+        </div>
+    </div>
+    
+    <form id="review-form" class="space-y-6" enctype="multipart/form-data">
+        {% csrf_token %}
+        
+        <!-- Star Rating -->
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-3">Overall Rating</label>
+            <div class="flex items-center space-x-1" id="star-rating">
+                {% for i in "12345" %}
+                <button type="button" class="text-2xl text-gray-300 hover:text-yellow-400 transition-colors"
+                        data-rating="{{ i }}" onclick="setRating({{ i }})">
+                    ☆
+                </button>
+                {% endfor %}
+            </div>
+            <input type="hidden" name="rating" id="rating-input" value="5" required>
+            <p class="text-xs text-gray-500 mt-1">Click on stars to rate</p>
+        </div>
+        
+        <!-- Review Title -->
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Review Title (Optional)</label>
+            {{ form.title }}
+        </div>
+        
+        <!-- Review Comment -->
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Your Review</label>
+            {{ form.comment }}
+            <div class="flex justify-between text-xs text-gray-500 mt-1">
+                <span>Share your experience with this service</span>
+                <span id="char-count">0/1500 characters</span>
+            </div>
+        </div>
+        
+        <!-- Recommendation -->
+        <div class="flex items-center">
+            {{ form.would_recommend }}
+            <label for="{{ form.would_recommend.id_for_label }}" class="ml-2 text-sm text-gray-700">
+                I would recommend this provider to others
+            </label>
+        </div>
+        
+        <!-- Tip Amount -->
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Tip Amount (Optional)</label>
+            <div class="relative">
+                <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">$</span>
+                {{ form.tip_amount }}
+            </div>
+            <p class="text-xs text-gray-500 mt-1">Show your appreciation with a tip</p>
+        </div>
+        
+        <!-- Media Upload -->
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-3">Add Photo or Video (Optional)</label>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Image Upload -->
+                <div class="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center cursor-pointer"
+                     onclick="document.getElementById('image-upload').click()">
+                    <i data-lucide="image" class="w-8 h-8 text-gray-400 mx-auto mb-2"></i>
+                    <p class="text-sm text-gray-600">Upload Photo</p>
+                    <p class="text-xs text-gray-500">JPG, PNG (max 5MB)</p>
+                    {{ media_form.image }}
+                </div>
+                
+                <!-- Video URL -->
+                <div class="border-2 border-dashed border-gray-300 rounded-lg p-4">
+                    <i data-lucide="video" class="w-8 h-8 text-gray-400 mx-auto mb-2 block"></i>
+                    <p class="text-sm text-gray-600 text-center mb-2">Or add video URL</p>
+                    {{ media_form.video_url }}
+                    {{ media_form.caption }}
+                </div>
+            </div>
+            
+            <!-- Image Preview -->
+            <div id="image-preview" class="hidden mt-4">
+                <img src="" alt="Preview" class="w-32 h-32 object-cover rounded-lg mx-auto">
+                <button type="button" onclick="removeImage()" class="text-red-600 text-sm mt-2 mx-auto block">
+                    <i data-lucide="trash-2" class="w-4 h-4 inline mr-1"></i> Remove
+                </button>
+            </div>
+        </div>
+        
+        <div id="review-errors" class="hidden bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm"></div>
+        
+        <div class="flex space-x-3">
+            <button type="button" onclick="modalManager.closeModal()" 
+                    class="flex-1 bg-gray-100 text-gray-700 py-3 px-4 rounded-lg font-medium hover:bg-gray-200 transition-colors">
+                Cancel
+            </button>
+            <button type="submit" 
+                    class="flex-1 bg-emerald-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-emerald-700 transition-colors flex items-center justify-center">
+                <i data-lucide="star" class="w-5 h-5 mr-2"></i>
+                Submit Review
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize star rating
+    setRating(5); // Default to 5 stars
+    
+    // Character count for comment
+    const commentTextarea = document.querySelector('textarea[name="comment"]');
+    const charCount = document.getElementById('char-count');
+    
+    if (commentTextarea && charCount) {
+        commentTextarea.addEventListener('input', function() {
+            const length = this.value.length;
+            charCount.textContent = `${length}/1500 characters`;
+            
+            if (length > 1500) {
+                charCount.classList.add('text-red-600');
+            } else {
+                charCount.classList.remove('text-red-600');
+            }
+        });
+        
+        // Initial count
+        charCount.textContent = `${commentTextarea.value.length}/1500 characters`;
+    }
+    
+    // Image preview
+    const imageInput = document.getElementById('image-upload');
+    const imagePreview = document.getElementById('image-preview');
+    
+    if (imageInput && imagePreview) {
+        imageInput.addEventListener('change', function() {
+            if (this.files && this.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    imagePreview.querySelector('img').src = e.target.result;
+                    imagePreview.classList.remove('hidden');
+                }
+                reader.readAsDataURL(this.files[0]);
+            }
+        });
+    }
+    
+    // Form submission
+    const form = document.getElementById('review-form');
+    const errorDiv = document.getElementById('review-errors');
+    
+    form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        // Show loading state
+        const submitBtn = form.querySelector('button[type="submit"]');
+        const originalText = submitBtn.innerHTML;
+        submitBtn.innerHTML = '<i data-lucide="loader" class="w-5 h-5 animate-spin mr-2"></i> Submitting...';
+        submitBtn.disabled = true;
+        
+        try {
+            const formData = new FormData(form);
+            const response = await fetch('{% url "create_review" booking.id %}', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                // Show success message
+                const successDiv = document.createElement('div');
+                successDiv.className = 'bg-emerald-50 border border-emerald-200 text-emerald-600 px-4 py-3 rounded-lg text-sm mb-4';
+                successDiv.innerHTML = '<i data-lucide="check-circle" class="w-4 h-4 inline mr-2"></i> ' + data.message;
+                form.prepend(successDiv);
+                
+                // Close modal and reload after a short delay
+                setTimeout(() => {
+                    modalManager.closeModal();
+                    window.location.reload();
+                }, 2000);
+            } else {
+                // Show errors
+                errorDiv.innerHTML = '';
+                errorDiv.classList.remove('hidden');
+                
+                if (data.errors) {
+                    for (const [field, errors] of Object.entries(data.errors)) {
+                        errors.forEach(error => {
+                            const errorItem = document.createElement('p');
+                            errorItem.innerHTML = `<i data-lucide="alert-circle" class="w-4 h-4 inline mr-1"></i> ${error.message}`;
+                            errorDiv.appendChild(errorItem);
+                        });
+                    }
+                } else {
+                    errorDiv.textContent = data.error || 'An error occurred while submitting your review';
+                }
+                
+                errorDiv.scrollIntoView({ behavior: 'smooth' });
+            }
+        } catch (error) {
+            errorDiv.textContent = 'An error occurred. Please try again.';
+            errorDiv.classList.remove('hidden');
+        } finally {
+            // Restore button state
+            submitBtn.innerHTML = originalText;
+            submitBtn.disabled = false;
+            lucide.createIcons();
+        }
+    });
+});
+
+function setRating(rating) {
+    const stars = document.querySelectorAll('#star-rating button');
+    const ratingInput = document.getElementById('rating-input');
+    
+    stars.forEach((star, index) => {
+        if (index < rating) {
+            star.textContent = '★';
+            star.classList.add('text-yellow-400');
+            star.classList.remove('text-gray-300');
+        } else {
+            star.textContent = '☆';
+            star.classList.remove('text-yellow-400');
+            star.classList.add('text-gray-300');
+        }
+    });
+    
+    ratingInput.value = rating;
+}
+
+function removeImage() {
+    const imageInput = document.getElementById('image-upload');
+    const imagePreview = document.getElementById('image-preview');
+    
+    imageInput.value = '';
+    imagePreview.classList.add('hidden');
+}
+</script>
